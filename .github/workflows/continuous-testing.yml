@@ -1,0 +1,39 @@
+name: Continuous testing
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Build
+        run: |
+          python -m pip install -r requirements.txt -r requirements-dev.txt
+          python -m compileall -q app.py init_db.py test_calculator.py models routes
+      - name: Tests and coverage
+        id: tests
+        continue-on-error: true
+        run: python -m pytest --cov=app --cov=models --cov=routes --cov=test_calculator --cov-report=term --cov-report=xml:artifacts/coverage.xml --junitxml=artifacts/junit.xml --cov-fail-under=40
+      - name: Static analysis
+        id: analysis
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: python scripts/static_analysis.py
+      - name: Save reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: journal-quality-reports
+          path: artifacts/
+      - name: Quality gate
+        if: ${{ !cancelled() }}
+        env:
+          TESTS: ${{ steps.tests.outcome }}
+          ANALYSIS: ${{ steps.analysis.outcome }}
+        run: |
+          printf 'Tests and coverage: %s\nStatic analysis: %s\n' "$TESTS" "$ANALYSIS" >> "$GITHUB_STEP_SUMMARY"
+          test "$TESTS" = success && test "$ANALYSIS" = success

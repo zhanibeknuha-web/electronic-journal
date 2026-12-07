@@ -1,0 +1,378 @@
+{% extends "base.html" %}
+
+{% block title %}{{ subject.name }} — Электрондық академиялық журнал{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* Академиялық журналдың ұяшықтары мен инпуттары */
+    .journal-cell-input {
+        width: 38px;
+        height: 28px;
+        text-align: center;
+        border: 1px solid transparent;
+        background: transparent;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text);
+        border-radius: 4px;
+        padding: 0 2px;
+        transition: all 0.15s ease;
+    }
+    .journal-cell-input:hover {
+        background: #ffffff;
+        border-color: #BEE3F8;
+    }
+    .journal-cell-input:focus {
+        background: #ffffff;
+        border-color: var(--primary);
+        outline: none;
+        box-shadow: 0 0 0 2px rgba(8, 117, 201, 0.2);
+    }
+    .journal-cell-input.saved-flash {
+        background-color: #C8E6C9 !important;
+        transition: background-color 0.8s ease;
+    }
+    .journal-cell-input.error-flash {
+        background-color: #FFCDD2 !important;
+        transition: background-color 0.8s ease;
+    }
+    .calc-col {
+        font-weight: 700;
+        text-align: center;
+        white-space: nowrap;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="panel" style="margin-bottom: 20px;">
+    <!-- Жоғарғы метадеректер шапкасы (Platonus / Univer стандарты) -->
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 14px; margin-bottom: 18px;">
+        <div>
+            <div style="margin-bottom: 6px;">
+                <a href="{{ url_for('teacher.dashboard') }}" style="font-size: 13px; color: var(--primary); text-decoration: none; font-weight: 600;">
+                    ← Барлық пәндерге оралу
+                </a>
+            </div>
+            <h1 style="font-size: 22px; font-weight: 700; color: var(--primary-dark); margin-bottom: 4px;">
+                {{ subject.name }}
+            </h1>
+            <p style="font-size: 13px; color: var(--text-muted);">
+                Оқытушы: <strong>{{ subject.teacher.full_name if subject.teacher else 'Бекітілмеген' }}</strong>
+                {% if active_group_info %}
+                    | Ағын: <strong>{{ active_group_info.stream_code or active_group_info.stream_type }}</strong>
+                    | Оқу жылы: <strong>{{ active_group_info.academic_year }}</strong>
+                {% endif %}
+            </p>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 12px;">
+            <div class="panel" style="margin-bottom: 0; padding: 8px 16px; background: var(--primary-light); border-color: #BEE3F8; box-shadow: none;">
+                <div style="font-size: 11px; font-weight: 700; color: var(--primary-dark); text-transform: uppercase;">Топтың орташа балы</div>
+                <div id="groupAvgScore" style="font-size: 20px; font-weight: 700; color: var(--primary-dark);">{{ avg_score }}</div>
+            </div>
+            <div id="liveSyncStatus" class="badge badge-good" style="font-size: 11.5px; padding: 8px 12px;">
+                Синхрондау белсенді
+            </div>
+        </div>
+    </div>
+
+    <!-- Ағын / Топты таңдау және сүзгілеу басқару панелі -->
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 16px; background: var(--surface-light); padding: 12px 16px; border-radius: 8px; border: 1px solid var(--border);">
+        <form method="GET" action="{{ url_for('teacher.subject_journal', subject_id=subject.id) }}" style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <label style="font-size: 13px; font-weight: 700; color: var(--primary-dark);">Оқу тобы / Ағын:</label>
+            <select name="group" class="input-control" style="width: auto; height: 36px; padding: 0 10px; font-weight: 600; cursor: pointer;" onchange="this.form.submit()">
+                {% for g in subject_groups %}
+                    <option value="{{ g.group_name }}" {% if selected_group == g.group_name %}selected{% endif %}>
+                        {{ g.group_name }} — {{ g.stream_type }} ({{ g.stream_code or 'Курс' }})
+                    </option>
+                {% endfor %}
+            </select>
+
+            <input type="text" name="search" value="{{ search_query }}" class="input-control" placeholder="Студент атымен іздеу..." style="width: 220px; height: 36px;">
+            <button type="submit" class="btn btn-primary btn-sm" style="height: 36px;">Іздеу</button>
+            {% if search_query %}
+                <a href="{{ url_for('teacher.subject_journal', subject_id=subject.id, group=selected_group) }}" class="btn btn-secondary btn-sm" style="height: 36px;">Тазарту</a>
+            {% endif %}
+        </form>
+
+        <div style="font-size: 12.5px; color: var(--text-muted);">
+            Барлық студенттер: <strong>{{ students|length }}</strong> | Бағалау шкаласы: <strong>0–100 балл (ECTS)</strong>
+        </div>
+    </div>
+
+    <!-- АКАДЕМИЯЛЫҚ ЖУРНАЛ КЕСТЕСІ (15 АПТА, РК1, РК2, СЕССИЯ, ҚОРЫТЫНДЫ) -->
+    <div class="table-wrapper" style="margin-top: 0;">
+        <div class="table-responsive">
+            <table class="academic-table" style="font-size: 12px;">
+                <thead>
+                    <tr>
+                        <th rowspan="2" style="width: 35px; text-align: center;">№</th>
+                        <th rowspan="2" style="min-width: 170px;">Студенттің аты-жөні</th>
+                        <th colspan="7" style="text-align: center; background: #D9EEF9;">1–7 апталар (ТК1)</th>
+                        <th rowspan="2" style="text-align: center; background: #CDE8F7;">ТК1 Общ</th>
+                        <th rowspan="2" style="text-align: center; background: #BFDCF2;">РК1</th>
+                        <th rowspan="2" style="text-align: center; background: #A8D1EE; font-weight: 800;">Р1</th>
+                        <th colspan="8" style="text-align: center; background: #D9EEF9;">8–15 апталар (ТК2)</th>
+                        <th rowspan="2" style="text-align: center; background: #CDE8F7;">ТК2 Общ</th>
+                        <th rowspan="2" style="text-align: center; background: #BFDCF2;">РК2</th>
+                        <th rowspan="2" style="text-align: center; background: #A8D1EE; font-weight: 800;">Р2</th>
+                        <th rowspan="2" style="text-align: center; background: #FFE0B2; font-weight: 800;">Рдоп</th>
+                        <th rowspan="2" style="text-align: center; background: #E1BEE7; font-weight: 800;">Емтихан</th>
+                        <th rowspan="2" style="text-align: center; background: #C8E6C9; font-weight: 800;">Қорытынды</th>
+                        <th rowspan="2" style="text-align: center;">Әріп</th>
+                    </tr>
+                    <tr>
+                        {% for w in range(1, 8) %}
+                            <th style="padding: 6px 2px; text-align: center; width: 40px; font-size: 11px;">{{ w }}</th>
+                        {% endfor %}
+                        {% for w in range(8, 16) %}
+                            <th style="padding: 6px 2px; text-align: center; width: 40px; font-size: 11px;">{{ w }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if student_matrix %}
+                        {% for item in student_matrix %}
+                        <tr id="row-{{ item.student.id }}">
+                            <td style="text-align: center; color: var(--text-muted); font-weight: 600;">
+                                {{ "%02d" % loop.index }}
+                            </td>
+                            <td>
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <div class="user-avatar-sm" style="width: 26px; height: 26px; font-size: 11px; background: var(--primary-light); color: var(--primary-dark);">
+                                        {{ item.student.full_name[0] }}
+                                    </div>
+                                    <strong style="color: var(--text);">{{ item.student.full_name }}</strong>
+                                </div>
+                            </td>
+
+                            <!-- 1-7 апталар -->
+                            {% for w in range(1, 8) %}
+                            <td style="padding: 2px; text-align: center;">
+                                <input type="number" min="0" max="100" step="1"
+                                       class="journal-cell-input"
+                                       id="input-{{ item.student.id }}-w{{ w }}"
+                                       data-student="{{ item.student.id }}"
+                                       data-field="w{{ w }}"
+                                       value="{{ item.weeks[w]|int if item.weeks[w] is not none else '' }}"
+                                       placeholder="—"
+                                       onchange="saveGradeCell(this)">
+                            </td>
+                            {% endfor %}
+
+                            <!-- ТК1 Общ -->
+                            <td id="val-{{ item.student.id }}-tk1" class="calc-col" style="background: #F0F8FD;">
+                                {{ item.tk1_avg if item.tk1_avg > 0 else '—' }}
+                            </td>
+
+                            <!-- РК1 -->
+                            <td style="padding: 2px; text-align: center; background: #F0F8FD;">
+                                <input type="number" min="0" max="100" step="1"
+                                       class="journal-cell-input"
+                                       id="input-{{ item.student.id }}-rk1"
+                                       data-student="{{ item.student.id }}"
+                                       data-field="rk1"
+                                       value="{{ item.rk1|int if item.rk1 is not none else '' }}"
+                                       placeholder="—"
+                                       style="font-weight: 700; color: var(--primary-dark);"
+                                       onchange="saveGradeCell(this)">
+                            </td>
+
+                            <!-- Р1 -->
+                            <td id="val-{{ item.student.id }}-r1" class="calc-col" style="color: var(--primary-dark); background: #E7F5FC;">
+                                {{ item.r1 if item.r1 > 0 else '—' }}
+                            </td>
+
+                            <!-- 8-15 апталар -->
+                            {% for w in range(8, 16) %}
+                            <td style="padding: 2px; text-align: center;">
+                                <input type="number" min="0" max="100" step="1"
+                                       class="journal-cell-input"
+                                       id="input-{{ item.student.id }}-w{{ w }}"
+                                       data-student="{{ item.student.id }}"
+                                       data-field="w{{ w }}"
+                                       value="{{ item.weeks[w]|int if item.weeks[w] is not none else '' }}"
+                                       placeholder="—"
+                                       onchange="saveGradeCell(this)">
+                            </td>
+                            {% endfor %}
+
+                            <!-- ТК2 Общ -->
+                            <td id="val-{{ item.student.id }}-tk2" class="calc-col" style="background: #F0F8FD;">
+                                {{ item.tk2_avg if item.tk2_avg > 0 else '—' }}
+                            </td>
+
+                            <!-- РК2 -->
+                            <td style="padding: 2px; text-align: center; background: #F0F8FD;">
+                                <input type="number" min="0" max="100" step="1"
+                                       class="journal-cell-input"
+                                       id="input-{{ item.student.id }}-rk2"
+                                       data-student="{{ item.student.id }}"
+                                       data-field="rk2"
+                                       value="{{ item.rk2|int if item.rk2 is not none else '' }}"
+                                       placeholder="—"
+                                       style="font-weight: 700; color: var(--primary-dark);"
+                                       onchange="saveGradeCell(this)">
+                            </td>
+
+                            <!-- Р2 -->
+                            <td id="val-{{ item.student.id }}-r2" class="calc-col" style="color: var(--primary-dark); background: #E7F5FC;">
+                                {{ item.r2 if item.r2 > 0 else '—' }}
+                            </td>
+
+                            <!-- Рдоп -->
+                            <td id="val-{{ item.student.id }}-rdop" class="calc-col" style="color: #E65100; background: #FFF8E1;">
+                                {{ item.rdop if item.rdop > 0 else '—' }}
+                            </td>
+
+                            <!-- Емтихан -->
+                            <td style="padding: 2px; text-align: center; background: #F3E5F5;">
+                                <input type="number" min="0" max="100" step="1"
+                                       class="journal-cell-input"
+                                       id="input-{{ item.student.id }}-exam"
+                                       data-student="{{ item.student.id }}"
+                                       data-field="exam"
+                                       value="{{ item.exam|int if item.exam is not none else '' }}"
+                                       placeholder="—"
+                                       style="font-weight: 700; color: #6A1B9A;"
+                                       onchange="saveGradeCell(this)">
+                            </td>
+
+                            <!-- Қорытынды -->
+                            <td id="val-{{ item.student.id }}-total" class="calc-col" style="color: #1B5E20; background: #E8F5E9; font-size: 13px;">
+                                {{ item.total if item.total > 0 else '—' }}
+                            </td>
+
+                            <!-- Әріптік баға -->
+                            <td id="val-{{ item.student.id }}-letter" style="text-align: center;">
+                                <span class="badge {% if item.total >= 90 %}badge-excellent{% elif item.total >= 75 %}badge-good{% elif item.total >= 50 %}badge-satisfactory{% else %}badge-neutral{% endif %}">
+                                    {{ item.letter }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="25" style="text-align: center; padding: 40px; color: var(--text-muted);">
+                                «{{ selected_group }}» тобында студенттер табылмады.
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const SUBJECT_ID = {{ subject.id }};
+    let lastPollTime = new Date().toISOString();
+
+    // 1. Ұяшықтағы бағаны өзгерту және сақтау (Instant AJAX Save)
+    function saveGradeCell(inputElement) {
+        const studentId = inputElement.getAttribute('data-student');
+        const fieldType = inputElement.getAttribute('data-field');
+        const val = inputElement.value.trim();
+
+        if (val !== '' && (isNaN(val) || val < 0 || val > 100)) {
+            alert('Қате! Баға 0 мен 100 аралығында болуы тиіс.');
+            inputElement.classList.add('error-flash');
+            setTimeout(() => inputElement.classList.remove('error-flash'), 1200);
+            return;
+        }
+
+        fetch('{{ url_for("teacher.api_grade_save") }}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                subject_id: SUBJECT_ID,
+                student_id: studentId,
+                field_type: fieldType,
+                grade: val === '' ? null : parseFloat(val)
+            })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.status === 'success') {
+                inputElement.classList.add('saved-flash');
+                setTimeout(() => inputElement.classList.remove('saved-flash'), 1000);
+
+                // Жаңартылған статистика мен рейтингтерді бірден экранда жаңарту
+                if (data.stats) {
+                    updateStudentRowStats(studentId, data.stats);
+                }
+                if (data.server_time) {
+                    lastPollTime = data.server_time;
+                }
+            } else {
+                inputElement.classList.add('error-flash');
+                alert(data.message || 'Бағаны сақтау кезінде қате орын алды');
+                setTimeout(() => inputElement.classList.remove('error-flash'), 1200);
+            }
+        })
+        .catch(err => {
+            console.error('Save error:', err);
+            inputElement.classList.add('error-flash');
+            setTimeout(() => inputElement.classList.remove('error-flash'), 1200);
+        });
+    }
+
+    // 2. Студенттің есептелген көрсеткіштерін жаңарту
+    function updateStudentRowStats(studentId, stats) {
+        const tk1El = document.getElementById(`val-${studentId}-tk1`);
+        const r1El = document.getElementById(`val-${studentId}-r1`);
+        const tk2El = document.getElementById(`val-${studentId}-tk2`);
+        const r2El = document.getElementById(`val-${studentId}-r2`);
+        const rdopEl = document.getElementById(`val-${studentId}-rdop`);
+        const totalEl = document.getElementById(`val-${studentId}-total`);
+        const letterEl = document.getElementById(`val-${studentId}-letter`);
+
+        if (tk1El) tk1El.textContent = stats.tk1_avg > 0 ? stats.tk1_avg : '—';
+        if (r1El) r1El.textContent = stats.r1 > 0 ? stats.r1 : '—';
+        if (tk2El) tk2El.textContent = stats.tk2_avg > 0 ? stats.tk2_avg : '—';
+        if (r2El) r2El.textContent = stats.r2 > 0 ? stats.r2 : '—';
+        if (rdopEl) rdopEl.textContent = stats.rdop > 0 ? stats.rdop : '—';
+        if (totalEl) totalEl.textContent = stats.total > 0 ? stats.total : '—';
+
+        if (letterEl) {
+            let badgeClass = 'badge-neutral';
+            if (stats.total >= 90) badgeClass = 'badge-excellent';
+            else if (stats.total >= 75) badgeClass = 'badge-good';
+            else if (stats.total >= 50) badgeClass = 'badge-satisfactory';
+
+            letterEl.innerHTML = `<span class="badge ${badgeClass}">${stats.letter}</span>`;
+        }
+    }
+
+    // 3. Басқа терезе немесе клиент енгізген өзгерістерді нақты уақытта жаңарту (Live Polling)
+    function pollUpdates() {
+        fetch(`/api/grades/poll?subject_id=${SUBJECT_ID}&since=${encodeURIComponent(lastPollTime)}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    if (data.server_time) {
+                        lastPollTime = data.server_time;
+                    }
+                    if (data.grades && data.grades.length > 0) {
+                        data.grades.forEach(g => {
+                            const input = document.getElementById(`input-${g.student_id}-${g.field_type}`);
+                            if (input && document.activeElement !== input) {
+                                input.value = g.grade;
+                                input.classList.add('saved-flash');
+                                setTimeout(() => input.classList.remove('saved-flash'), 1000);
+                            }
+                        });
+                    }
+                }
+            })
+            .catch(err => console.error('Poll error:', err));
+    }
+
+    setInterval(pollUpdates, 3500);
+</script>
+{% endblock %}

@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block title %}Оқытушылар құрамы — Электрондық журнал{% endblock %}
+
+{% block content %}
+<div class="panel">
+    <!-- Шапка: Тақырып және батырма -->
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 20px;">
+        <div>
+            <h1 style="font-size: 20px; font-weight: 700; color: var(--primary-dark); margin-bottom: 2px;">
+                Мұғалімдер құрамы
+            </h1>
+            <p style="font-size: 13px; color: var(--text-muted);">
+                Университет кафедраларының профессор-оқытушылар құрамы мен бекітілген пәндері
+            </p>
+        </div>
+        <div>
+            <button onclick="document.getElementById('teacherFormModal').style.display='block';" class="btn btn-primary">
+                <span>+ Жаңа оқытушы қосу</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Жаңа мұғалім қосу формасы (White panel) -->
+    <div id="teacherFormModal" style="display: none; background: var(--surface-light); border: 1px solid var(--primary); border-radius: 12px; padding: 20px; margin-bottom: 24px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+            <h3 style="font-size: 15px; font-weight: 700; color: var(--primary-dark);">Жаңа оқытушыны тіркеу</h3>
+            <button onclick="document.getElementById('teacherFormModal').style.display='none';" class="btn-icon" style="width: 28px; height: 28px;">✕</button>
+        </div>
+        <form method="POST" action="{{ url_for('admin.teacher_add') }}">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;">
+                <div class="form-group">
+                    <label class="form-label">Аты-жөні *</label>
+                    <input type="text" name="full_name" class="input-control" placeholder="Мысалы: Сүлейменов А." required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Кафедрасы *</label>
+                    <input type="text" name="department" class="input-control" placeholder="Мысалы: Ақпараттық технологиялар" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Email *</label>
+                    <input type="email" name="email" class="input-control" placeholder="teacher@mail.kz" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Телефон</label>
+                    <input type="text" name="phone" class="input-control" placeholder="+7 701 111 2233">
+                </div>
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px;">
+                <button type="button" onclick="document.getElementById('teacherFormModal').style.display='none';" class="btn btn-secondary">Бас тарту</button>
+                <button type="submit" class="btn btn-primary">Сақтау</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Мұғалімдердің ақ карточкалары (White Profile Cards - Mockup бойынша) -->
+    <div class="academic-card-grid">
+        {% if teachers %}
+            {% for t in teachers %}
+            <div class="academic-course-card">
+                <div>
+                    <div class="course-card-header">
+                        <div class="user-avatar-sm" style="width: 40px; height: 40px; font-size: 16px; background: #FFF3E0; color: #E65100;">
+                            {{ t.full_name[0] }}
+                        </div>
+                        <span class="badge badge-good" style="font-size: 11px;">
+                            {{ t.subjects|length }} пән
+                        </span>
+                    </div>
+
+                    <h3 class="course-title">{{ t.full_name }}</h3>
+                    <div style="margin-bottom: 8px;">
+                        <span class="badge badge-neutral" style="font-size: 11.5px;">{{ t.department }}</span>
+                    </div>
+
+                    <div style="font-size: 12px; color: var(--text-muted); display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px;">
+                        <div>Email: {{ t.email or '—' }}</div>
+                        <div>Тел: {{ t.phone or '—' }}</div>
+                    </div>
+                </div>
+
+                <div style="border-top: 1px solid var(--border); padding-top: 12px; display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-size: 11.5px; color: var(--text-muted);">
+                        {% if t.subjects %}
+                            {{ t.subjects[0].name }}{% if t.subjects|length > 1 %} +{{ t.subjects|length - 1 }}{% endif %}
+                        {% else %}
+                            Пән бекітілмеген
+                        {% endif %}
+                    </span>
+                    <form action="{{ url_for('admin.teacher_delete', teacher_id=t.id) }}" method="POST" onsubmit="return confirm('«{{ t.full_name }}» оқытушысын өшіруге сенімдісіз бе?');" style="display: inline;">
+                        <button type="submit" class="btn btn-danger btn-sm" title="Өшіру">
+                            Өшіру
+                        </button>
+                    </form>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div style="grid-column: 1 / -1; text-align: center; padding: 40px; color: var(--text-muted);">
+                Оқытушылар тіркелмеген.
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,32 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Tests and coverage",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": [
+        "-m",
+        "pytest",
+        "--cov=app",
+        "--cov=models",
+        "--cov=routes",
+        "--cov=test_calculator",
+        "--cov-report=term",
+        "--cov-report=xml:artifacts/coverage.xml",
+        "--junitxml=artifacts/junit.xml",
+        "--cov-fail-under=40"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Static analysis",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": [
+        "scripts/static_analysis.py"
+      ],
+      "problemMatcher": []
+    }
+  ]
+}

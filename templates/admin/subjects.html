@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% block title %}Пәндер каталогы — Электрондық журнал{% endblock %}
+
+{% block content %}
+<div class="panel">
+    <!-- Шапка: Тақырып және «+ Жаңа пән» батырмасы -->
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 20px;">
+        <div>
+            <h1 style="font-size: 20px; font-weight: 700; color: var(--primary-dark); margin-bottom: 2px;">
+                Оқу пәндері каталогы
+            </h1>
+            <p style="font-size: 13px; color: var(--text-muted);">
+                Университеттің оқу бағдарламасындағы пәндер және бекітілген оқытушылар
+            </p>
+        </div>
+        <div>
+            <button onclick="document.getElementById('subjectAddModal').style.display='block';" class="btn btn-primary">
+                <span>+ Жаңа пән қосу</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Жаңа пән қосу формасы (White Panel) -->
+    <div id="subjectAddModal" style="display: none; background: var(--surface-light); border: 1px solid var(--primary); border-radius: 12px; padding: 20px; margin-bottom: 24px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+            <h3 style="font-size: 15px; font-weight: 700; color: var(--primary-dark);">Жаңа пән тіркеу</h3>
+            <button onclick="document.getElementById('subjectAddModal').style.display='none';" class="btn-icon" style="width: 28px; height: 28px;">✕</button>
+        </div>
+        <form method="POST" action="{{ url_for('admin.subject_add') }}">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;">
+                <div class="form-group">
+                    <label class="form-label">Пән атауы *</label>
+                    <input type="text" name="name" class="input-control" placeholder="Мысалы: Деректер базасы" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Оқытушыны бекіту</label>
+                    <select name="teacher_id" class="input-control">
+                        <option value="">Мұғалімді таңдаңыз...</option>
+                        {% for t in teachers %}
+                            <option value="{{ t.id }}">{{ t.full_name }} ({{ t.department }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group" style="grid-column: 1 / -1;">
+                    <label class="form-label">Сипаттамасы</label>
+                    <input type="text" name="description" class="input-control" placeholder="Курс сипаттамасы мен модульдері">
+                </div>
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px;">
+                <button type="button" onclick="document.getElementById('subjectAddModal').style.display='none';" class="btn btn-secondary">Бас тарту</button>
+                <button type="submit" class="btn btn-primary">Сақтау</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Компактные Academic Cards (Mockup бойынша) -->
+    <div class="academic-card-grid">
+        {% if subjects %}
+            {% for s in subjects %}
+            <div class="academic-course-card">
+                <div>
+                    <div class="course-card-header">
+                        <div class="course-card-icon">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+                            </svg>
+                        </div>
+                        <span class="badge badge-good" style="font-size: 11px;">
+                            {{ s.grades|length }} баға жазбасы
+                        </span>
+                    </div>
+
+                    <h3 class="course-title">{{ s.name }}</h3>
+                    <div class="course-meta">
+                        <div><strong>Мұғалім:</strong> {{ s.teacher.full_name if s.teacher else 'Тағайындалмаған' }}</div>
+                        <div style="margin-top: 4px;">{{ s.description or 'Сипаттамасы көрсетілмеген' }}</div>
+                    </div>
+                </div>
+
+                <div style="border-top: 1px solid var(--border); padding-top: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                    <a href="{{ url_for('teacher.subject_journal', subject_id=s.id) }}" class="btn btn-secondary btn-sm" style="flex: 1; text-align: center;">
+                        Журналды көру
+                    </a>
+                    <form action="{{ url_for('admin.subject_delete', subject_id=s.id) }}" method="POST" onsubmit="return confirm('«{{ s.name }}» пәнін өшіруге сенімдісіз бе?');" style="display: inline;">
+                        <button type="submit" class="btn btn-danger btn-sm" title="Өшіру">
+                            Өшіру
+                        </button>
+                    </form>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div style="grid-column: 1 / -1; text-align: center; padding: 40px; color: var(--text-muted);">
+                Пәндер тіркелмеген.
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

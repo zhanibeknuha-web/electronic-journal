@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+
+{% block title %}Оқытушы порталы — Электрондық журнал{% endblock %}
+
+{% block content %}
+<!-- Шапка: Мұғалімнің жұмыс тақтасы -->
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; flex-wrap: wrap; gap: 14px;">
+    <div>
+        <h1 style="font-size: 22px; font-weight: 700; color: #ffffff; margin-bottom: 4px;">
+            Менің пәндерім мен жүктемем
+        </h1>
+        <p style="font-size: 13px; color: rgba(255, 255, 255, 0.8);">
+            Оқытушы: <strong>{{ teacher.full_name if teacher else session.get('user_name') }}</strong> | Кафедра: {{ teacher.department if teacher else 'Ақпараттық технологиялар' }}
+        </p>
+    </div>
+    <div>
+        <span class="badge" style="background: rgba(255, 255, 255, 0.18); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.25); padding: 6px 14px; font-size: 12.5px;">
+            {{ subjects|length }} оқу курсы бекітілген
+        </span>
+    </div>
+</div>
+
+<!-- 1. ПӘНДЕРДІҢ КОМПАКТТІ АҚ КАРТОЧКАЛАРЫ -->
+<div class="panel" style="margin-bottom: 20px;">
+    <div class="panel-header">
+        <h2 class="panel-title">
+            Оқытылатын курстар мен академиялық журналдар
+        </h2>
+    </div>
+
+    <div class="academic-card-grid">
+        {% if subjects %}
+            {% for s in subjects %}
+            <div class="academic-course-card">
+                <div>
+                    <div class="course-card-header">
+                        <span class="badge badge-good" style="font-size: 11.5px;">
+                            {{ s.groups|length }} академиялық топ
+                        </span>
+                        <span class="badge badge-neutral" style="font-size: 11px;">
+                            {{ s.grades|length }} баға жазбасы
+                        </span>
+                    </div>
+
+                    <h3 class="course-title">{{ s.name }}</h3>
+                    <div class="course-meta">
+                        <div style="margin-bottom: 4px;">
+                            Бекітілген топтар: 
+                            <strong>
+                                {% for g in s.groups %}
+                                    {{ g.group_name }}{% if not loop.last %}, {% endif %}
+                                {% else %}
+                                    —
+                                {% endfor %}
+                            </strong>
+                        </div>
+                        <div>{{ s.description or 'Академиялық оқу курсы' }}</div>
+                    </div>
+                </div>
+
+                <div style="border-top: 1px solid var(--border); padding-top: 12px; margin-top: 8px;">
+                    <a href="{{ url_for('teacher.subject_journal', subject_id=s.id) }}" class="btn btn-primary btn-sm" style="width: 100%; text-align: center;">
+                        Журналды ашу [Бағалау]
+                    </a>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div style="grid-column: 1 / -1; text-align: center; padding: 36px; color: var(--text-muted);">
+                Сізге әзірше пәндер мен топтар бекітілмеген.
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- 2. ЖАҚЫНДА ҚОЙЫЛҒАН БАҒАЛАР (Recent Grades Table) -->
+<div class="panel">
+    <div class="panel-header">
+        <h2 class="panel-title">
+            Соңғы қойылған бағалар
+        </h2>
+        <span class="panel-subtitle">Сіздің жүктемеңіз бойынша студенттер ведомосы</span>
+    </div>
+
+    <div class="table-wrapper" style="margin-top: 0;">
+        <div class="table-responsive">
+            <table class="academic-table">
+                <thead>
+                    <tr>
+                        <th style="width: 50px; text-align: center;">№</th>
+                        <th>Студент</th>
+                        <th>Топ</th>
+                        <th>Пән</th>
+                        <th>Бақылау түрі</th>
+                        <th style="text-align: center;">Баға</th>
+                        <th>Күні</th>
+                        <th>Мәртебесі</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if recent_grades %}
+                        {% for g in recent_grades %}
+                        <tr>
+                            <td style="text-align: center; color: var(--text-muted); font-weight: 600;">
+                                {{ "%02d" % loop.index }}
+                            </td>
+                            <td>
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <div class="user-avatar-sm" style="width: 28px; height: 28px; font-size: 11px; background: var(--primary-light); color: var(--primary-dark);">
+                                        {{ g.student.full_name[0] if g.student else 'С' }}
+                                    </div>
+                                    <strong style="color: var(--text);">{{ g.student.full_name if g.student else 'Студент' }}</strong>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge badge-neutral">{{ g.student.group_name if g.student else '—' }}</span>
+                            </td>
+                            <td style="color: var(--primary-dark); font-weight: 600;">{{ g.subject.name if g.subject else '—' }}</td>
+                            <td>
+                                <span class="badge badge-neutral">
+                                    {% if g.week_number %}{{ g.week_number }}-апта{% else %}{{ g.control_type }}{% endif %}
+                                </span>
+                            </td>
+                            <td style="text-align: center;">
+                                <strong style="font-size: 14.5px; color: var(--primary-dark);">
+                                    {{ g.grade|int if g.grade == g.grade|int else g.grade }}
+                                </strong>
+                            </td>
+                            <td style="color: var(--text-muted); font-size: 12.5px;">{{ g.date }}</td>
+                            <td>
+                                {% if g.grade >= 90 %}
+                                    <span class="badge badge-excellent">Өте жақсы</span>
+                                {% elif g.grade >= 75 %}
+                                    <span class="badge badge-good">Жақсы</span>
+                                {% elif g.grade >= 50 %}
+                                    <span class="badge badge-satisfactory">Қанағаттанарлық</span>
+                                {% else %}
+                                    <span class="badge badge-fail">Қанағаттанарлықсыз</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="8" style="text-align: center; padding: 36px; color: var(--text-muted);">
+                                Әзірше бағалар қойылмаған. Пәндердің біреуін ашып, баға қойыңыз.
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

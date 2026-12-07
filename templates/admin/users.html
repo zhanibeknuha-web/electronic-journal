@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}Пайдаланушылар тізімі — Электрондық журнал{% endblock %}
+
+{% block content %}
+<div class="panel">
+    <div class="panel-header">
+        <div>
+            <h1 class="panel-title">
+                Жүйелік пайдаланушылар мен рөлдер (RBAC)
+            </h1>
+            <p class="panel-subtitle">Пайдаланушы аккаунттары және олардың қолжетімділік деңгейлері</p>
+        </div>
+    </div>
+
+    <div class="table-wrapper">
+        <div class="table-responsive">
+            <table class="academic-table">
+                <thead>
+                    <tr>
+                        <th style="width: 50px; text-align: center;">№</th>
+                        <th>Логин</th>
+                        <th>Email</th>
+                        <th>Ағымдағы рөлі</th>
+                        <th>Тіркелген күні</th>
+                        <th style="width: 170px; text-align: center;">Рөлді ауыстыру</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if users %}
+                        {% for u in users %}
+                        <tr>
+                            <td style="text-align: center; color: var(--text-muted); font-weight: 600;">
+                                {{ "%02d" % loop.index }}
+                            </td>
+                            <td>
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <div class="user-avatar-sm" style="width: 28px; height: 28px; font-size: 11px; background: var(--primary-light); color: var(--primary-dark);">
+                                        {{ u.username[0].upper() }}
+                                    </div>
+                                    <strong style="color: var(--text);">{{ u.username }}</strong>
+                                </div>
+                            </td>
+                            <td style="color: var(--text-muted);">{{ u.email }}</td>
+                            <td>
+                                {% if u.role == 'admin' %}
+                                    <span class="badge badge-excellent">Әкімші (Admin)</span>
+                                {% elif u.role == 'teacher' %}
+                                    <span class="badge badge-good">Оқытушы (Teacher)</span>
+                                {% else %}
+                                    <span class="badge badge-neutral">Студент (Student)</span>
+                                {% endif %}
+                            </td>
+                            <td style="color: var(--text-muted); font-size: 12.5px;">
+                                {{ u.created_at.strftime('%d.%m.%Y %H:%M') if u.created_at else '14.02.2026' }}
+                            </td>
+                            <td style="text-align: center;">
+                                <form action="{{ url_for('admin.user_change_role', user_id=u.id) }}" method="POST" style="display: flex; gap: 6px; justify-content: center; align-items: center;">
+                                    <select name="role" class="input-control" style="height: 32px; padding: 0 8px; font-size: 12px; width: 100px;">
+                                        <option value="student" {% if u.role == 'student' %}selected{% endif %}>student</option>
+                                        <option value="teacher" {% if u.role == 'teacher' %}selected{% endif %}>teacher</option>
+                                        <option value="admin" {% if u.role == 'admin' %}selected{% endif %}>admin</option>
+                                    </select>
+                                    <button type="submit" class="btn btn-secondary btn-sm" title="Сақтау">
+                                        ✓
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="6" style="text-align: center; padding: 36px; color: var(--text-muted);">
+                                Пайдаланушылар табылмады.
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
