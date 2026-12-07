@@ -2,4 +2,4 @@
 
 
 def test_top_grade_boundary():
-    assert get_letter_grade(95) == ("A-", "3.67")
+    assert get_letter_grade(95) == ("A", "4.0")
